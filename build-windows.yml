@@ -1,0 +1,37 @@
+name: Build Windows App
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Install dependencies
+        run: npm install
+
+      - name: Build Windows Standalone EXE and Installer
+        run: npm run build:win
+
+      - name: Upload Windows EXE Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: Ebsalmodia-Kiahkia-Windows-EXE
+          path: |
+            dist-win/*.exe
+
+      - name: Upload ebsalmodia-windows Portable Batch Folder
+        uses: actions/upload-artifact@v4
+        with:
+          name: ebsalmodia-windows-bat
+          path: ebsalmodia-windows/
