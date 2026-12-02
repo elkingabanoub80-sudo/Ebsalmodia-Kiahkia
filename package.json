@@ -1,0 +1,38 @@
+{
+  "name": "ebsalmodia-kiahkia",
+  "version": "1.0.0",
+  "description": "تطبيق الإبصلمودية الكيهكية - 6 كتب لتسبحة كيهك",
+  "main": "electron-main.js",
+  "scripts": {
+    "start": "electron .",
+    "build:win": "electron-builder --win portable nsis"
+  },
+  "dependencies": {
+    "@capacitor/android": "^6.0.0",
+    "@capacitor/core": "^6.0.0"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^6.0.0",
+    "electron": "^31.0.0",
+    "electron-builder": "^24.13.3"
+  },
+  "build": {
+    "appId": "com.ebsalmodia.kiahkia",
+    "productName": "Ebsalmodia-Kiahkia",
+    "directories": {
+      "output": "dist-win"
+    },
+    "files": [
+      "electron-main.js",
+      "www/**/*",
+      "windows/icon.ico"
+    ],
+    "win": {
+      "target": [
+        { "target": "portable", "arch": ["x64"] },
+        { "target": "nsis", "arch": ["x64"] }
+      ],
+      "icon": "windows/icon.ico"
+    }
+  }
+}

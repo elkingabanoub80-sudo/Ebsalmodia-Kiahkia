@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#000000" />
+  <title>الإبصلمودية الكيهكية</title>
+  <link rel="icon" type="image/png" href="assets/icon-192.png" />
+  <link rel="manifest" href="manifest.json" />
+  <!-- Optional online Google Fonts with clean offline fallbacks -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Cairo:wght@400;600;700&family=Noto+Naskh+Arabic:wght@400;700&family=Scheherazade+New:wght@400;700&family=Tajawal:wght@400;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body class="dark-mode">
+  <!-- Splash Screen -->
+  <div id="splash-screen" class="splash-screen">
+    <div class="splash-inner">
+      <img src="assets/logo.svg" alt="شعار الإبصلمودية الكيهكية" class="splash-logo" onerror="this.src='assets/icon-512.png'" />
+      <h1 class="splash-title">الإبصلمودية الكيهكية</h1>
+      <p class="splash-sub">تسبحة نصف الليل المباركة لشهر كيهك</p>
+      <div class="splash-loader"></div>
+    </div>
+  </div>
+
+  <!-- Library View -->
+  <div id="library-view" class="view hidden">
+    <header class="lib-header">
+      <div class="lib-brand">
+        <img src="assets/logo.svg" alt="شعار" class="brand-icon" onerror="this.src='assets/icon-192.png'" />
+        <div>
+          <h1>الإبصلمودية الكيهكية</h1>
+          <span class="lib-subtitle">مكتبة كتب التسبحة الكيهكية</span>
+        </div>
+      </div>
+      <div class="lib-actions">
+        <button id="btn-lib-fullscreen" class="icon-btn" title="ملء الشاشة (F11)">⛶</button>
+        <button id="btn-lib-settings" class="icon-btn" title="الإعدادات">⚙</button>
+      </div>
+    </header>
+
+    <main class="lib-main">
+      <div id="books-grid" class="books-grid"></div>
+
+      <section class="support-card" aria-label="دعم الخدمة">
+        <div class="support-info">
+          <span class="support-badge">دعم الخدمة</span>
+          <p class="support-text">لدعم الخدمة: <strong>أورانج كاش</strong> <span id="support-number" class="support-num" dir="ltr">01212046124</span></p>
+        </div>
+        <button id="btn-copy-support" class="copy-btn" type="button">نسخ الرقم</button>
+      </section>
+    </main>
+  </div>
+
+  <!-- Reader View -->
+  <div id="reader-view" class="view hidden">
+    <!-- Top Bar -->
+    <header id="reader-topbar" class="reader-topbar">
+      <div class="topbar-right">
+        <button id="btn-back-lib" class="icon-btn" title="المكتبة">📚</button>
+        <button id="btn-open-toc" class="toc-trigger-btn" title="الفهرس والبحث">
+          <span>☰ الفهرس</span>
+        </button>
+      </div>
+      <div class="topbar-center">
+        <div id="reader-book-title" class="reader-book-title"></div>
+        <div id="reader-section-title" class="reader-section-title"></div>
+      </div>
+      <div class="topbar-left">
+        <button id="btn-reader-fullscreen" class="icon-btn" title="ملء الشاشة (F11)">⛶</button>
+        <button id="btn-reader-settings" class="icon-btn" title="الإعدادات">⚙</button>
+      </div>
+    </header>
+
+    <!-- Page Stage with Wipe Container & Center Tap Zone -->
+    <main id="reader-stage" class="reader-stage">
+      <div id="page-container" class="page-container">
+        <div id="page-content" class="page-content"></div>
+      </div>
+      <!-- Invisible Touch/Click Zones -->
+      <div id="zone-prev" class="tap-zone tap-zone-prev" title="السابق"></div>
+      <div id="zone-center" class="tap-zone tap-zone-center" title="إظهار/إخفاء الأزرار"></div>
+      <div id="zone-next" class="tap-zone tap-zone-next" title="التالي"></div>
+    </main>
+
+    <!-- Bottom Slider Bar -->
+    <footer id="reader-bottombar" class="reader-bottombar">
+      <button id="btn-prev-page" class="nav-btn" title="الصفحة السابقة">▶</button>
+      <div class="slider-wrap">
+        <input id="page-slider" type="range" min="1" max="100" value="1" class="page-slider" />
+        <div class="page-counter">
+          <span id="lbl-current-page">1</span> / <span id="lbl-total-pages">1</span>
+        </div>
+      </div>
+      <button id="btn-next-page" class="nav-btn" title="الصفحة التالية">◀</button>
+    </footer>
+  </div>
+
+  <!-- Top Index & Search Drawer -->
+  <div id="toc-modal" class="modal-overlay hidden">
+    <div class="toc-drawer">
+      <div class="drawer-header">
+        <h2>فهرس الكتاب</h2>
+        <button id="btn-close-toc" class="close-btn">✕</button>
+      </div>
+      <div class="toc-search-wrap">
+        <input id="toc-search-input" type="search" placeholder="ابحث في الفهرس أو نصوص الكتاب..." autocomplete="off" />
+        <div class="toc-tabs">
+          <button id="tab-toc-sections" class="toc-tab active" type="button">الأقسام</button>
+          <button id="tab-toc-text" class="toc-tab" type="button">بحث في النصوص</button>
+        </div>
+      </div>
+      <div id="toc-list" class="toc-list"></div>
+    </div>
+  </div>
+
+  <!-- Settings Modal -->
+  <div id="settings-modal" class="modal-overlay hidden">
+    <div class="settings-dialog">
+      <div class="drawer-header">
+        <h2>⚙ الإعدادات</h2>
+        <button id="btn-close-settings" class="close-btn">✕</button>
+      </div>
+      <div class="settings-body">
+        <!-- Font Size -->
+        <div class="setting-row">
+          <label for="set-font-size">حجم الخط: <strong id="lbl-font-size">26</strong></label>
+          <div class="range-row">
+            <button id="btn-font-dec" class="small-btn" type="button">أ-</button>
+            <input id="set-font-size" type="range" min="16" max="44" step="1" value="26" />
+            <button id="btn-font-inc" class="small-btn" type="button">أ+</button>
+          </div>
+        </div>
+
+        <!-- 5 Fonts -->
+        <div class="setting-row">
+          <label for="set-font-family">نوع الخط (5 خطوط)</label>
+          <select id="set-font-family" class="setting-select">
+            <option value="naskh">نسخ (Noto Naskh Arabic)</option>
+            <option value="cairo">القاهرة (Cairo)</option>
+            <option value="amiri">أميري (Amiri)</option>
+            <option value="tajawal">تجوال (Tajawal)</option>
+            <option value="scheherazade">شهرزاد (Scheherazade)</option>
+          </select>
+        </div>
+
+        <!-- Colors -->
+        <div class="setting-row two-col">
+          <div>
+            <label for="set-ar-color">لون العربي</label>
+            <div class="color-row">
+              <input id="set-ar-color" type="color" value="#ffffff" />
+              <div class="swatches" data-target="arColor">
+                <button type="button" class="swatch" data-color="#ffffff" style="background:#ffffff" title="أبيض"></button>
+                <button type="button" class="swatch" data-color="#f5c542" style="background:#f5c542" title="ذهبي"></button>
+                <button type="button" class="swatch" data-color="#90cdf4" style="background:#90cdf4" title="أزرق فاتح"></button>
+                <button type="button" class="swatch" data-color="#111111" style="background:#111111" title="أسود"></button>
+              </div>
+            </div>
+          </div>
+          <div>
+            <label for="set-mo-color">لون المعرب</label>
+            <div class="color-row">
+              <input id="set-mo-color" type="color" value="#f5c542" />
+              <div class="swatches" data-target="moColor">
+                <button type="button" class="swatch" data-color="#f5c542" style="background:#f5c542" title="ذهبي"></button>
+                <button type="button" class="swatch" data-color="#ffffff" style="background:#ffffff" title="أبيض"></button>
+                <button type="button" class="swatch" data-color="#fbb6ce" style="background:#fbb6ce" title="وردي"></button>
+                <button type="button" class="swatch" data-color="#8b0000" style="background:#8b0000" title="نبيتي"></button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Dark Mode -->
+        <div class="setting-row inline-toggle">
+          <label for="set-dark-mode">الوضع الليلي (خلفية سوداء)</label>
+          <input id="set-dark-mode" type="checkbox" class="toggle-switch" checked />
+        </div>
+
+        <!-- Flip Direction -->
+        <div class="setting-row">
+          <label for="set-flip-dir">اتجاه التقليب</label>
+          <select id="set-flip-dir" class="setting-select">
+            <option value="rtl">من اليمين لليسار (الطبيعي للعربي)</option>
+            <option value="ltr">من اليسار لليمين</option>
+          </select>
+        </div>
+
+        <!-- Reset Colors -->
+        <div class="setting-row">
+          <button id="btn-reset-settings" class="secondary-btn" type="button">إعادة ضبط الإعدادات الافتراضية</button>
+        </div>
+
+        <!-- Support Service -->
+        <div class="setting-support">
+          <span>لدعم الخدمة: أورانج كاش <strong dir="ltr">01212046124</strong></span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Offline Book Data Scripts -->
+  <script src="data/books_meta.js"></script>
+  <script src="data/sunday.js"></script>
+  <script src="data/tuesday.js"></script>
+  <script src="data/wednesday.js"></script>
+  <script src="data/thursday.js"></script>
+  <script src="data/friday.js"></script>
+  <script src="data/saturday.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

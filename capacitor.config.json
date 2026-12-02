@@ -1,0 +1,10 @@
+{
+  "appId": "com.ebsalmodia.kiahkia",
+  "appName": "الإبصلمودية الكيهكية",
+  "webDir": "www",
+  "backgroundColor": "#000000",
+  "android": {
+    "backgroundColor": "#000000",
+    "allowMixedContent": true
+  }
+}
