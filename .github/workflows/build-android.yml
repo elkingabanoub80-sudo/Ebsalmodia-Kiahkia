@@ -31,8 +31,9 @@ jobs:
 
       - name: Apply App Icon, Fullscreen & Black Background Theme
         run: |
+          sudo apt-get update && sudo apt-get install -y python3-pil
           python3 - << 'PY'
-          import os, shutil
+          import os
           from PIL import Image
 
           src = "android-res/icon-1024.png"
