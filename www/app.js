@@ -957,6 +957,67 @@
     settings.flipDir = setFlipDir.value;
     saveSettings();
   });
+  // Backup Export & Import (All ebsalmodia_* keys)
+  const btnExportBackup = document.getElementById("btn-export-backup");
+  const inpImportBackup = document.getElementById("inp-import-backup");
+
+  if (btnExportBackup) {
+    btnExportBackup.addEventListener("click", () => {
+      const data = {};
+      try {
+        for (let i = 0; i < localStorage.length; i++) {
+          const k = localStorage.key(i);
+          if (k && k.startsWith("ebsalmodia_")) {
+            data[k] = localStorage.getItem(k);
+          }
+        }
+      } catch (e) {}
+      const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "ebsalmodia-backup.json";
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    });
+  }
+
+  if (inpImportBackup) {
+    inpImportBackup.addEventListener("change", (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        try {
+          const parsed = JSON.parse(ev.target.result);
+          if (!parsed || typeof parsed !== "object") throw new Error("Invalid");
+          Object.keys(parsed).forEach((k) => {
+            if (k.startsWith("ebsalmodia_") && typeof parsed[k] === "string") {
+              localStorage.setItem(k, parsed[k]);
+            }
+          });
+          settings = loadSettings();
+          applySettings();
+          renderLibrary();
+          if (currentBook) {
+            currentBook = buildEffectiveBook(currentBook.id);
+            currentPageIdx = Math.min(currentPageIdx, currentBook.pages.length - 1);
+            pageSlider.max = currentBook.pages.length;
+            lblTotalPages.textContent = currentBook.pages.length;
+            renderPage("none");
+          }
+          alert("تم استيراد جميع الإعدادات والتعديلات بنجاح ✓");
+        } catch (err) {
+          alert("الملف غير صالح، تأكد من اختيار ملف ebsalmodia-backup.json");
+        }
+      };
+      reader.readAsText(file, "utf-8");
+      inpImportBackup.value = "";
+    });
+  }
+
   document.getElementById("btn-reset-settings").addEventListener("click", () => {
     settings = Object.assign({}, DEFAULT_SETTINGS);
     saveSettings();

@@ -1142,3 +1142,10 @@ body.dark-mode.bg-image-enabled .page-container {
   font-weight: 700;
   color: var(--gold);
 }
+
+.file-pick-btn-sec {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}

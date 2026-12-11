@@ -217,6 +217,16 @@
           </select>
         </div>
 
+        <!-- Backup Export / Import (Transfer between devices) -->
+        <div class="setting-row">
+          <label>نقل الإعدادات والتعديلات لجهاز تاني</label>
+          <div class="bg-file-actions">
+            <button id="btn-export-backup" class="primary-btn" type="button">💾 حفظ نسخة احتياطية</button>
+            <label for="inp-import-backup" class="secondary-btn file-pick-btn-sec">📥 استيراد نسخة</label>
+            <input id="inp-import-backup" type="file" accept=".json,application/json" class="hidden" />
+          </div>
+        </div>
+
         <!-- Reset Colors -->
         <div class="setting-row">
           <button id="btn-reset-settings" class="secondary-btn" type="button">إعادة ضبط الإعدادات الافتراضية</button>
