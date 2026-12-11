@@ -25,6 +25,7 @@
   const PROGRESS_PREFIX = "ebsalmodia_progress_";
   const EDITS_PREFIX = "ebsalmodia_edits_";
   const CUSTOM_BG_KEY = "ebsalmodia_custom_bg_v1";
+  const CUSTOM_SECTIONS_PREFIX = "ebsalmodia_custom_secs_";
 
   let settings = loadSettings();
   let currentBook = null;
@@ -177,6 +178,75 @@
     return Object.assign({}, rawPage, custom);
   }
 
+
+  function loadCustomSections(bookId) {
+    try {
+      return JSON.parse(localStorage.getItem(CUSTOM_SECTIONS_PREFIX + bookId) || "[]");
+    } catch (e) {
+      return [];
+    }
+  }
+
+  function saveCustomSections(bookId, list) {
+    try {
+      localStorage.setItem(CUSTOM_SECTIONS_PREFIX + bookId, JSON.stringify(list));
+    } catch (e) {}
+  }
+
+  function buildEffectiveBook(bookId) {
+    const rawBook = (window.EBSALMODIA_BOOKS || {})[bookId];
+    if (!rawBook) return null;
+    const customSecs = loadCustomSections(bookId);
+    let pages = rawBook.pages.map((p) => Object.assign({}, p));
+
+    customSecs.forEach((sec) => {
+      const insertAfterTitle = sec.afterTitle || "";
+      let insertIdx = 0;
+      if (insertAfterTitle === "__END__") {
+        insertIdx = pages.length;
+      } else if (insertAfterTitle === "__START__") {
+        insertIdx = 0;
+      } else {
+        // Find the last page belonging to insertAfterTitle
+        let lastMatch = -1;
+        for (let i = 0; i < pages.length; i++) {
+          if (pages[i].s === insertAfterTitle) lastMatch = i;
+        }
+        insertIdx = lastMatch >= 0 ? lastMatch + 1 : pages.length;
+      }
+
+      const newPages = (sec.pages || []).map((cp) => ({
+        p: 0,
+        s: sec.title,
+        t: sec.type || "madaih",
+        ar: cp.ar || "",
+        mo: cp.mo || "",
+        customSecId: sec.id
+      }));
+      pages.splice(insertIdx, 0, ...newPages);
+    });
+
+    // Renumber pages & rebuild TOC
+    const toc = [];
+    let lastSec = null;
+    pages.forEach((pg, idx) => {
+      pg.p = idx + 1;
+      if (pg.s && pg.s !== lastSec) {
+        toc.push({ title: pg.s, page: pg.p, customSecId: pg.customSecId || null });
+        lastSec = pg.s;
+      }
+    });
+
+    return {
+      id: rawBook.id,
+      title: rawBook.title,
+      shortTitle: rawBook.shortTitle,
+      totalPages: pages.length,
+      toc: toc,
+      pages: pages
+    };
+  }
+
   function getSavedPage(bookId) {
     try {
       const val = parseInt(localStorage.getItem(PROGRESS_PREFIX + bookId), 10);
@@ -196,8 +266,11 @@
     const meta = window.EBSALMODIA_META || [];
     booksGrid.innerHTML = "";
     meta.forEach((book) => {
-      const lastPage = Math.min(getSavedPage(book.id), book.totalPages);
-      const pct = Math.round((lastPage / book.totalPages) * 100);
+      const eff = buildEffectiveBook(book.id);
+      const totalP = eff ? eff.totalPages : book.totalPages;
+      const totalT = eff ? eff.toc.length : book.tocCount;
+      const lastPage = Math.min(getSavedPage(book.id), totalP);
+      const pct = Math.round((lastPage / totalP) * 100);
       const card = document.createElement("div");
       card.className = "book-card";
       card.innerHTML = `
@@ -207,8 +280,8 @@
         </div>
         <div class="book-title">${escapeHtml(book.title)}</div>
         <div class="book-meta">
-          <span>${book.totalPages} صفحة</span>
-          <span>${book.tocCount} قسم</span>
+          <span>${totalP} صفحة</span>
+          <span>${totalT} قسم</span>
         </div>
         <div class="book-progress-bar">
           <div class="book-progress-fill" style="width:${pct}%"></div>
@@ -220,7 +293,7 @@
   }
 
   function openBook(bookId) {
-    const bookData = (window.EBSALMODIA_BOOKS || {})[bookId];
+    const bookData = buildEffectiveBook(bookId);
     if (!bookData) return;
     currentBook = bookData;
     const saved = getSavedPage(bookId);
@@ -349,8 +422,26 @@
         div.className = "toc-item" + (isActive ? " active-sec" : "");
         div.innerHTML = `
           <span class="toc-item-title">${escapeHtml(item.title)}</span>
-          <span class="toc-item-page">ص ${item.page}</span>
+          <div class="drawer-header-actions">
+            ${item.customSecId ? `<button type="button" class="toc-del-btn" data-del-sec="${escapeHtml(item.customSecId)}" title="حذف القسم">🗑</button>` : ""}
+            <span class="toc-item-page">ص ${item.page}</span>
+          </div>
         `;
+        const delBtn = div.querySelector("[data-del-sec]");
+        if (delBtn) {
+          delBtn.addEventListener("click", (ev) => {
+            ev.stopPropagation();
+            const cid = delBtn.getAttribute("data-del-sec");
+            const list = loadCustomSections(currentBook.id).filter((x) => x.id !== cid);
+            saveCustomSections(currentBook.id, list);
+            currentBook = buildEffectiveBook(currentBook.id);
+            currentPageIdx = Math.min(currentPageIdx, currentBook.pages.length - 1);
+            pageSlider.max = currentBook.pages.length;
+            lblTotalPages.textContent = currentBook.pages.length;
+            renderPage("none");
+            renderTocList();
+          });
+        }
         div.addEventListener("click", () => {
           tocModal.classList.add("hidden");
           goToPage(item.page);
@@ -576,6 +667,135 @@
       applySettings();
     });
   }
+  // Interactive Image Cropper
+  const cropModal = document.getElementById("crop-modal");
+  const cropStage = document.getElementById("crop-stage");
+  const cropCanvas = document.getElementById("crop-canvas");
+  const cropZoom = document.getElementById("crop-zoom");
+  let cropImg = null;
+  let cropAspect = window.innerWidth / Math.max(1, window.innerHeight);
+  let cropScale = 1;
+  let cropOffX = 0;
+  let cropOffY = 0;
+  let cropDragging = false;
+  let cropLastX = 0;
+  let cropLastY = 0;
+
+  function setupCropCanvasSize() {
+    const maxW = Math.min(500, window.innerWidth - 64);
+    const maxH = 270;
+    let cw = maxW;
+    let ch = Math.round(cw / cropAspect);
+    if (ch > maxH) {
+      ch = maxH;
+      cw = Math.round(ch * cropAspect);
+    }
+    cropCanvas.width = Math.max(120, cw);
+    cropCanvas.height = Math.max(120, ch);
+    drawCropPreview();
+  }
+
+  function drawCropPreview() {
+    if (!cropImg) return;
+    const ctx = cropCanvas.getContext("2d");
+    const cw = cropCanvas.width;
+    const ch = cropCanvas.height;
+    ctx.clearRect(0, 0, cw, ch);
+    ctx.fillStyle = "#000";
+    ctx.fillRect(0, 0, cw, ch);
+
+    const baseScale = Math.max(cw / cropImg.width, ch / cropImg.height);
+    const s = baseScale * cropScale;
+    const drawW = cropImg.width * s;
+    const drawH = cropImg.height * s;
+    const maxOffX = Math.max(0, (drawW - cw) / 2);
+    const maxOffY = Math.max(0, (drawH - ch) / 2);
+    cropOffX = Math.max(-maxOffX, Math.min(maxOffX, cropOffX));
+    cropOffY = Math.max(-maxOffY, Math.min(maxOffY, cropOffY));
+
+    const dx = (cw - drawW) / 2 + cropOffX;
+    const dy = (ch - drawH) / 2 + cropOffY;
+    ctx.drawImage(cropImg, dx, dy, drawW, drawH);
+  }
+
+  document.querySelectorAll(".crop-aspect-row .toc-tab").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll(".crop-aspect-row .toc-tab").forEach((b) => b.classList.remove("active"));
+      btn.classList.add("active");
+      const mode = btn.dataset.aspect;
+      if (mode === "portrait") cropAspect = 9 / 16;
+      else if (mode === "landscape") cropAspect = 16 / 9;
+      else cropAspect = window.innerWidth / Math.max(1, window.innerHeight);
+      setupCropCanvasSize();
+    });
+  });
+
+  if (cropZoom) {
+    cropZoom.addEventListener("input", () => {
+      cropScale = parseFloat(cropZoom.value) || 1;
+      drawCropPreview();
+    });
+  }
+
+  function startCropDrag(x, y) { cropDragging = true; cropLastX = x; cropLastY = y; }
+  function moveCropDrag(x, y) {
+    if (!cropDragging) return;
+    cropOffX += x - cropLastX;
+    cropOffY += y - cropLastY;
+    cropLastX = x;
+    cropLastY = y;
+    drawCropPreview();
+  }
+  function endCropDrag() { cropDragging = false; }
+
+  cropStage.addEventListener("mousedown", (e) => startCropDrag(e.clientX, e.clientY));
+  window.addEventListener("mousemove", (e) => moveCropDrag(e.clientX, e.clientY));
+  window.addEventListener("mouseup", endCropDrag);
+  cropStage.addEventListener("touchstart", (e) => {
+    if (e.touches[0]) startCropDrag(e.touches[0].clientX, e.touches[0].clientY);
+  }, { passive: true });
+  cropStage.addEventListener("touchmove", (e) => {
+    if (e.touches[0]) moveCropDrag(e.touches[0].clientX, e.touches[0].clientY);
+  }, { passive: true });
+  cropStage.addEventListener("touchend", endCropDrag);
+
+  document.getElementById("btn-close-crop").addEventListener("click", () => cropModal.classList.add("hidden"));
+  document.getElementById("btn-cancel-crop").addEventListener("click", () => cropModal.classList.add("hidden"));
+  document.getElementById("btn-apply-crop").addEventListener("click", () => {
+    if (!cropImg) return;
+    const outMax = 1280;
+    const cw = cropCanvas.width;
+    const ch = cropCanvas.height;
+    const ratio = cw / ch;
+    const outW = ratio >= 1 ? outMax : Math.round(outMax * ratio);
+    const outH = ratio >= 1 ? Math.round(outMax / ratio) : outMax;
+
+    const outCanvas = document.createElement("canvas");
+    outCanvas.width = outW;
+    outCanvas.height = outH;
+    const octx = outCanvas.getContext("2d");
+
+    const baseScale = Math.max(cw / cropImg.width, ch / cropImg.height);
+    const s = baseScale * cropScale;
+    const drawW = cropImg.width * s;
+    const drawH = cropImg.height * s;
+    const dx = (cw - drawW) / 2 + cropOffX;
+    const dy = (ch - drawH) / 2 + cropOffY;
+    const scaleFactor = outW / cw;
+
+    octx.drawImage(cropImg, dx * scaleFactor, dy * scaleFactor, drawW * scaleFactor, drawH * scaleFactor);
+    const dataUrl = outCanvas.toDataURL("image/jpeg", 0.85);
+    try {
+      localStorage.setItem(CUSTOM_BG_KEY, dataUrl);
+      settings.bgImage = true;
+      saveSettings();
+      applySettings();
+      cropModal.classList.add("hidden");
+    } catch (err) {
+      alert("حجم الصورة كبير جداً، جرب تصغيرها.");
+    }
+  });
+
   if (setBgFile) {
     setBgFile.addEventListener("change", (e) => {
       const file = e.target.files && e.target.files[0];
@@ -584,27 +804,14 @@
       reader.onload = (ev) => {
         const img = new Image();
         img.onload = () => {
-          const maxDim = 1400;
-          let w = img.width;
-          let h = img.height;
-          if (w > maxDim || h > maxDim) {
-            if (w >= h) { h = Math.round(h * maxDim / w); w = maxDim; }
-            else { w = Math.round(w * maxDim / h); h = maxDim; }
-          }
-          const canvas = document.createElement("canvas");
-          canvas.width = w;
-          canvas.height = h;
-          const ctx = canvas.getContext("2d");
-          ctx.drawImage(img, 0, 0, w, h);
-          const dataUrl = canvas.toDataURL("image/jpeg", 0.84);
-          try {
-            localStorage.setItem(CUSTOM_BG_KEY, dataUrl);
-            settings.bgImage = true;
-            saveSettings();
-            applySettings();
-          } catch (err) {
-            alert("حجم الصورة كبير جداً، اختر صورة أصغر.");
-          }
+          cropImg = img;
+          cropScale = 1;
+          cropOffX = 0;
+          cropOffY = 0;
+          cropZoom.value = "1";
+          cropAspect = window.innerWidth / Math.max(1, window.innerHeight);
+          cropModal.classList.remove("hidden");
+          setupCropCanvasSize();
         };
         img.src = ev.target.result;
       };
@@ -612,6 +819,119 @@
       setBgFile.value = "";
     });
   }
+
+  // Add Custom Section / Madaih Modal
+  const addSecModal = document.getElementById("add-sec-modal");
+  const newSecTitle = document.getElementById("new-sec-title");
+  const newSecType = document.getElementById("new-sec-type");
+  const newSecCount = document.getElementById("new-sec-count");
+  const newSecAfter = document.getElementById("new-sec-after");
+  const newSecPagesContainer = document.getElementById("new-sec-pages-container");
+
+  function renderNewSecPageInputs() {
+    const count = Math.max(1, Math.min(50, parseInt(newSecCount.value, 10) || 1));
+    const isBi = newSecType.value === "bi";
+    const existing = [];
+    newSecPagesContainer.querySelectorAll(".new-sec-page-card").forEach((card) => {
+      existing.push({
+        ar: card.querySelector(".new-ar")?.value || "",
+        mo: card.querySelector(".new-mo")?.value || ""
+      });
+    });
+
+    newSecPagesContainer.innerHTML = "";
+    for (let i = 0; i < count; i++) {
+      const prev = existing[i] || { ar: "", mo: "" };
+      const card = document.createElement("div");
+      card.className = "new-sec-page-card";
+      card.innerHTML = `
+        <div class="new-sec-page-label">صفحة ${i + 1}</div>
+        <textarea class="edit-textarea new-ar" rows="3" placeholder="${isBi ? "النص العربي..." : "اكتب النص أو الربع هنا..."}">${escapeHtml(prev.ar)}</textarea>
+        ${isBi ? `<textarea class="edit-textarea new-mo" rows="3" placeholder="النص المعرب...">${escapeHtml(prev.mo)}</textarea>` : ""}
+      `;
+      newSecPagesContainer.appendChild(card);
+    }
+  }
+
+  function openAddSecModal() {
+    if (!currentBook) return;
+    newSecTitle.value = "";
+    newSecType.value = "madaih";
+    newSecCount.value = "4";
+
+    // Populate "after which section" dropdown
+    newSecAfter.innerHTML = "";
+    const optStart = document.createElement("option");
+    optStart.value = "__START__";
+    optStart.textContent = "في بداية الكتاب";
+    newSecAfter.appendChild(optStart);
+
+    const curPageNum = currentBook.pages[currentPageIdx]?.p || 1;
+    let currentSecTitle = "";
+    currentBook.toc.forEach((t, idx) => {
+      const nextP = currentBook.toc[idx + 1] ? currentBook.toc[idx + 1].page : currentBook.pages.length + 1;
+      if (curPageNum >= t.page && curPageNum < nextP) currentSecTitle = t.title;
+      const opt = document.createElement("option");
+      opt.value = t.title;
+      opt.textContent = "بعد: " + t.title + (currentBook.toc[idx + 1] ? " (قبل: " + currentBook.toc[idx + 1].title + ")" : "");
+      newSecAfter.appendChild(opt);
+    });
+
+    const optEnd = document.createElement("option");
+    optEnd.value = "__END__";
+    optEnd.textContent = "في نهاية الكتاب";
+    newSecAfter.appendChild(optEnd);
+
+    if (currentSecTitle) newSecAfter.value = currentSecTitle;
+    renderNewSecPageInputs();
+    addSecModal.classList.remove("hidden");
+  }
+
+  document.getElementById("btn-open-add-sec").addEventListener("click", () => {
+    tocModal.classList.add("hidden");
+    openAddSecModal();
+  });
+  document.getElementById("btn-close-add-sec").addEventListener("click", () => addSecModal.classList.add("hidden"));
+  document.getElementById("btn-cancel-new-sec").addEventListener("click", () => addSecModal.classList.add("hidden"));
+  newSecType.addEventListener("change", renderNewSecPageInputs);
+  newSecCount.addEventListener("input", renderNewSecPageInputs);
+
+  document.getElementById("btn-save-new-sec").addEventListener("click", () => {
+    if (!currentBook) return;
+    const title = newSecTitle.value.trim();
+    if (!title) {
+      alert("من فضلك اكتب اسم القسم أولاً.");
+      newSecTitle.focus();
+      return;
+    }
+    const pagesData = [];
+    newSecPagesContainer.querySelectorAll(".new-sec-page-card").forEach((card) => {
+      pagesData.push({
+        ar: card.querySelector(".new-ar")?.value || "",
+        mo: card.querySelector(".new-mo")?.value || ""
+      });
+    });
+
+    const list = loadCustomSections(currentBook.id);
+    const secId = "csec_" + Date.now();
+    list.push({
+      id: secId,
+      title: title,
+      type: newSecType.value,
+      afterTitle: newSecAfter.value,
+      pages: pagesData
+    });
+    saveCustomSections(currentBook.id, list);
+
+    currentBook = buildEffectiveBook(currentBook.id);
+    const firstNewIdx = currentBook.pages.findIndex((p) => p.customSecId === secId);
+    currentPageIdx = firstNewIdx >= 0 ? firstNewIdx : 0;
+    pageSlider.max = currentBook.pages.length;
+    lblTotalPages.textContent = currentBook.pages.length;
+
+    addSecModal.classList.add("hidden");
+    renderPage("next");
+  });
   if (btnClearBg) {
     btnClearBg.addEventListener("click", () => {
       try { localStorage.setItem(CUSTOM_BG_KEY, "none"); } catch (e) {}

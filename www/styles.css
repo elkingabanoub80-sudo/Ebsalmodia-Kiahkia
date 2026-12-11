@@ -1055,3 +1055,90 @@ body.dark-mode.bg-image-enabled .page-container {
   justify-content: center;
   color: #fff !important;
 }
+
+/* Drawer header actions, Cropper & Add Section */
+.drawer-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.add-sec-btn {
+  padding: 6px 12px;
+  border-radius: 8px;
+  border: 1px solid rgba(245, 197, 66, 0.45);
+  background: var(--accent);
+  color: #fff;
+  font-family: inherit;
+  font-size: 0.85rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.toc-del-btn {
+  background: transparent;
+  border: 1px solid rgba(255, 90, 90, 0.45);
+  color: #ff7b7b;
+  border-radius: 7px;
+  padding: 2px 7px;
+  font-size: 0.78rem;
+  cursor: pointer;
+}
+
+.crop-dialog {
+  max-width: 580px;
+}
+
+.crop-aspect-row {
+  display: flex;
+  gap: 6px;
+}
+
+.crop-stage {
+  width: 100%;
+  height: 290px;
+  background: #080808;
+  border: 2px dashed var(--gold);
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  touch-action: none;
+  cursor: grab;
+}
+
+.crop-stage:active {
+  cursor: grabbing;
+}
+
+#crop-canvas {
+  max-width: 100%;
+  max-height: 100%;
+  display: block;
+}
+
+.new-sec-pages-container {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-height: 290px;
+  overflow-y: auto;
+  padding: 4px 2px;
+}
+
+.new-sec-page-card {
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.new-sec-page-label {
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: var(--gold);
+}
