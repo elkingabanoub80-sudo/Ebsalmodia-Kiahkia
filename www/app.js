@@ -15,11 +15,14 @@
     arColor: "#ffffff",
     moColor: "#f5c542",
     darkMode: true,
+    bgImage: true,
+    bgOpacity: 35,
     flipDir: "rtl"
   };
 
   const SETTINGS_KEY = "ebsalmodia_settings_v1";
   const PROGRESS_PREFIX = "ebsalmodia_progress_";
+  const EDITS_PREFIX = "ebsalmodia_edits_";
 
   let settings = loadSettings();
   let currentBook = null;
@@ -48,11 +51,23 @@
 
   const settingsModal = document.getElementById("settings-modal");
   const setFontSize = document.getElementById("set-font-size");
+  const setFontSizeNum = document.getElementById("set-font-size-num");
   const lblFontSize = document.getElementById("lbl-font-size");
+
+  const editModal = document.getElementById("edit-modal");
+  const editPageBadge = document.getElementById("edit-page-badge");
+  const editSectionInput = document.getElementById("edit-section-input");
+  const editArInput = document.getElementById("edit-ar-input");
+  const editMoGroup = document.getElementById("edit-mo-group");
+  const editMoInput = document.getElementById("edit-mo-input");
   const setFontFamily = document.getElementById("set-font-family");
   const setArColor = document.getElementById("set-ar-color");
   const setMoColor = document.getElementById("set-mo-color");
   const setDarkMode = document.getElementById("set-dark-mode");
+  const setBgImage = document.getElementById("set-bg-image");
+  const setBgOpacity = document.getElementById("set-bg-opacity");
+  const lblBgOpacity = document.getElementById("lbl-bg-opacity");
+  const bgOpacityRow = document.getElementById("bg-opacity-row");
   const setFlipDir = document.getElementById("set-flip-dir");
 
   function loadSettings() {
@@ -85,13 +100,61 @@
       document.body.classList.add("light-mode");
     }
 
+    if (settings.bgImage !== false) {
+      document.body.classList.add("bg-image-enabled");
+    } else {
+      document.body.classList.remove("bg-image-enabled");
+    }
+    const op = typeof settings.bgOpacity === "number" ? settings.bgOpacity : 35;
+    root.style.setProperty("--bg-img-brightness", (op / 100).toFixed(2));
+    if (setBgImage) setBgImage.checked = settings.bgImage !== false;
+    if (setBgOpacity) setBgOpacity.value = op;
+    if (lblBgOpacity) lblBgOpacity.textContent = op + "%";
+    if (bgOpacityRow) {
+      if (settings.darkMode && settings.bgImage !== false) bgOpacityRow.classList.remove("hidden");
+      else bgOpacityRow.classList.add("hidden");
+    }
+
     setFontSize.value = settings.fontSize;
+    if (setFontSizeNum) setFontSizeNum.value = settings.fontSize;
     lblFontSize.textContent = settings.fontSize;
     setFontFamily.value = settings.fontFamily;
     setArColor.value = settings.arColor;
     setMoColor.value = settings.moColor;
     setDarkMode.checked = !!settings.darkMode;
     setFlipDir.value = settings.flipDir;
+  }
+
+  function loadBookEdits(bookId) {
+    try {
+      return JSON.parse(localStorage.getItem(EDITS_PREFIX + bookId) || "{}");
+    } catch (e) {
+      return {};
+    }
+  }
+
+  function savePageEdit(bookId, pageNum, editedFields) {
+    try {
+      const edits = loadBookEdits(bookId);
+      edits[String(pageNum)] = editedFields;
+      localStorage.setItem(EDITS_PREFIX + bookId, JSON.stringify(edits));
+    } catch (e) {}
+  }
+
+  function resetPageEdit(bookId, pageNum) {
+    try {
+      const edits = loadBookEdits(bookId);
+      delete edits[String(pageNum)];
+      localStorage.setItem(EDITS_PREFIX + bookId, JSON.stringify(edits));
+    } catch (e) {}
+  }
+
+  function getEffectivePage(bookId, rawPage) {
+    if (!rawPage) return rawPage;
+    const edits = loadBookEdits(bookId);
+    const custom = edits[String(rawPage.p)];
+    if (!custom) return rawPage;
+    return Object.assign({}, rawPage, custom);
   }
 
   function getSavedPage(bookId) {
@@ -164,7 +227,7 @@
 
   function renderPage(direction) {
     if (!currentBook) return;
-    const page = currentBook.pages[currentPageIdx];
+    const page = getEffectivePage(currentBook.id, currentBook.pages[currentPageIdx]);
     if (!page) return;
 
     saveBookPage(currentBook.id, page.p);
@@ -281,7 +344,8 @@
         return;
       }
       const matches = [];
-      for (const p of currentBook.pages) {
+      for (const rawP of currentBook.pages) {
+        const p = getEffectivePage(currentBook.id, rawP);
         const combined = (p.s + " " + p.ar + " " + p.mo).toLowerCase();
         if (combined.includes(q)) {
           matches.push(p);
@@ -382,10 +446,65 @@
     applySettings();
   });
   document.getElementById("btn-font-inc").addEventListener("click", () => {
-    settings.fontSize = Math.min(44, settings.fontSize + 2);
+    settings.fontSize = Math.min(100, settings.fontSize + 2);
     saveSettings();
     applySettings();
   });
+
+  if (setFontSizeNum) {
+    setFontSizeNum.addEventListener("input", () => {
+      const v = parseInt(setFontSizeNum.value, 10);
+      if (!isNaN(v)) {
+        settings.fontSize = Math.max(16, Math.min(100, v));
+        saveSettings();
+        applySettings();
+      }
+    });
+  }
+
+  // Edit Page Text Modal
+  function openEditModal() {
+    if (!currentBook) return;
+    const page = getEffectivePage(currentBook.id, currentBook.pages[currentPageIdx]);
+    if (!page) return;
+    editPageBadge.textContent = "ص " + page.p;
+    editSectionInput.value = page.s || "";
+    editArInput.value = page.ar || "";
+    editMoInput.value = page.mo || "";
+    if (page.t === "bi" || (page.mo && page.mo.trim())) {
+      editMoGroup.classList.remove("hidden");
+    } else {
+      editMoGroup.classList.add("hidden");
+    }
+    editModal.classList.remove("hidden");
+  }
+
+  document.getElementById("btn-edit-page").addEventListener("click", openEditModal);
+  document.getElementById("btn-close-edit").addEventListener("click", () => editModal.classList.add("hidden"));
+  editModal.addEventListener("click", (e) => { if (e.target === editModal) editModal.classList.add("hidden"); });
+
+  document.getElementById("btn-save-edit").addEventListener("click", () => {
+    if (!currentBook) return;
+    const rawPage = currentBook.pages[currentPageIdx];
+    if (!rawPage) return;
+    savePageEdit(currentBook.id, rawPage.p, {
+      s: editSectionInput.value.trim(),
+      ar: editArInput.value,
+      mo: editMoInput.value
+    });
+    editModal.classList.add("hidden");
+    renderPage("none");
+  });
+
+  document.getElementById("btn-reset-edit").addEventListener("click", () => {
+    if (!currentBook) return;
+    const rawPage = currentBook.pages[currentPageIdx];
+    if (!rawPage) return;
+    resetPageEdit(currentBook.id, rawPage.p);
+    editModal.classList.add("hidden");
+    renderPage("none");
+  });
+
   setFontFamily.addEventListener("change", () => {
     settings.fontFamily = setFontFamily.value;
     saveSettings();
@@ -409,6 +528,20 @@
       applySettings();
     });
   });
+  if (setBgImage) {
+    setBgImage.addEventListener("change", () => {
+      settings.bgImage = setBgImage.checked;
+      saveSettings();
+      applySettings();
+    });
+  }
+  if (setBgOpacity) {
+    setBgOpacity.addEventListener("input", () => {
+      settings.bgOpacity = parseInt(setBgOpacity.value, 10);
+      saveSettings();
+      applySettings();
+    });
+  }
   setDarkMode.addEventListener("change", () => {
     settings.darkMode = setDarkMode.checked;
     // Auto-adjust default text color if still at opposite extreme
@@ -486,10 +619,11 @@
       return;
     }
     if (readerView.classList.contains("hidden")) return;
-    if (!tocModal.classList.contains("hidden") || !settingsModal.classList.contains("hidden")) {
+    if (!tocModal.classList.contains("hidden") || !settingsModal.classList.contains("hidden") || !editModal.classList.contains("hidden")) {
       if (e.key === "Escape") {
         tocModal.classList.add("hidden");
         settingsModal.classList.add("hidden");
+        editModal.classList.add("hidden");
       }
       return;
     }

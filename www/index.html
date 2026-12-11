@@ -68,6 +68,7 @@
         <div id="reader-section-title" class="reader-section-title"></div>
       </div>
       <div class="topbar-left">
+        <button id="btn-edit-page" class="icon-btn" title="تعديل نص الصفحة">✏️</button>
         <button id="btn-reader-fullscreen" class="icon-btn" title="ملء الشاشة (F11)">⛶</button>
         <button id="btn-reader-settings" class="icon-btn" title="الإعدادات">⚙</button>
       </div>
@@ -123,13 +124,14 @@
         <button id="btn-close-settings" class="close-btn">✕</button>
       </div>
       <div class="settings-body">
-        <!-- Font Size -->
+        <!-- Font Size (16 to 100) -->
         <div class="setting-row">
-          <label for="set-font-size">حجم الخط: <strong id="lbl-font-size">26</strong></label>
+          <label for="set-font-size">حجم الخط (16 - 100): <strong id="lbl-font-size">26</strong></label>
           <div class="range-row">
             <button id="btn-font-dec" class="small-btn" type="button">أ-</button>
-            <input id="set-font-size" type="range" min="16" max="44" step="1" value="26" />
+            <input id="set-font-size" type="range" min="16" max="100" step="1" value="26" />
             <button id="btn-font-inc" class="small-btn" type="button">أ+</button>
+            <input id="set-font-size-num" class="font-num-input" type="number" min="16" max="100" value="26" title="اكتب المقاس مباشرة" />
           </div>
         </div>
 
@@ -175,8 +177,18 @@
 
         <!-- Dark Mode -->
         <div class="setting-row inline-toggle">
-          <label for="set-dark-mode">الوضع الليلي (خلفية سوداء)</label>
+          <label for="set-dark-mode">الوضع الليلي (خلفية داكنة)</label>
           <input id="set-dark-mode" type="checkbox" class="toggle-switch" checked />
+        </div>
+
+        <!-- Virgin Mary Blurred Background -->
+        <div class="setting-row inline-toggle">
+          <label for="set-bg-image">خلفية السيدة العذراء (ببلور)</label>
+          <input id="set-bg-image" type="checkbox" class="toggle-switch" checked />
+        </div>
+        <div id="bg-opacity-row" class="setting-row">
+          <label for="set-bg-opacity">وضوح صورة الخلفية: <strong id="lbl-bg-opacity">35%</strong></label>
+          <input id="set-bg-opacity" type="range" min="10" max="65" step="5" value="35" />
         </div>
 
         <!-- Flip Direction -->
@@ -196,6 +208,34 @@
         <!-- Support Service -->
         <div class="setting-support">
           <span>لدعم الخدمة: أورانج كاش <strong dir="ltr">01212046124</strong></span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Edit Page Text Modal -->
+  <div id="edit-modal" class="modal-overlay hidden">
+    <div class="settings-dialog edit-dialog">
+      <div class="drawer-header">
+        <h2>✏️ تعديل نص الصفحة <span id="edit-page-badge" class="toc-item-page"></span></h2>
+        <button id="btn-close-edit" class="close-btn">✕</button>
+      </div>
+      <div class="settings-body">
+        <div class="setting-row">
+          <label for="edit-section-input">عنوان القسم / الفهرس</label>
+          <input id="edit-section-input" type="text" class="setting-input" placeholder="عنوان القسم..." />
+        </div>
+        <div class="setting-row">
+          <label for="edit-ar-input">النص العربي</label>
+          <textarea id="edit-ar-input" class="edit-textarea" rows="6" placeholder="النص العربي..."></textarea>
+        </div>
+        <div id="edit-mo-group" class="setting-row">
+          <label for="edit-mo-input">النص المعرب (القبطي المعرب)</label>
+          <textarea id="edit-mo-input" class="edit-textarea" rows="6" placeholder="النص المعرب..."></textarea>
+        </div>
+        <div class="edit-actions-row">
+          <button id="btn-save-edit" class="primary-btn" type="button">حفظ التعديل</button>
+          <button id="btn-reset-edit" class="secondary-btn" type="button">استرجاع النص الأصلي</button>
         </div>
       </div>
     </div>
