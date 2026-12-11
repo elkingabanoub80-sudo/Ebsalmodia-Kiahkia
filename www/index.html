@@ -181,14 +181,28 @@
           <input id="set-dark-mode" type="checkbox" class="toggle-switch" checked />
         </div>
 
-        <!-- Virgin Mary Blurred Background -->
+        <!-- Custom Background Image + Blur + Darkness -->
         <div class="setting-row inline-toggle">
-          <label for="set-bg-image">خلفية السيدة العذراء (ببلور)</label>
+          <label for="set-bg-image">تفعيل صورة خلفية</label>
           <input id="set-bg-image" type="checkbox" class="toggle-switch" checked />
         </div>
-        <div id="bg-opacity-row" class="setting-row">
-          <label for="set-bg-opacity">وضوح صورة الخلفية: <strong id="lbl-bg-opacity">35%</strong></label>
-          <input id="set-bg-opacity" type="range" min="10" max="65" step="5" value="35" />
+        <div id="bg-controls-box" class="bg-controls-box">
+          <div class="setting-row">
+            <label>صورة الخلفية (اختر من جهازك)</label>
+            <div class="bg-file-actions">
+              <label for="set-bg-file" class="primary-btn file-pick-btn">📁 اختيار صورة من الجهاز</label>
+              <input id="set-bg-file" type="file" accept="image/*" class="hidden" />
+              <button id="btn-clear-bg" class="secondary-btn" type="button">حذف الصورة</button>
+            </div>
+          </div>
+          <div class="setting-row">
+            <label for="set-bg-blur">درجة البلور (الضبابية): <strong id="lbl-bg-blur">8px</strong></label>
+            <input id="set-bg-blur" type="range" min="0" max="30" step="1" value="8" />
+          </div>
+          <div class="setting-row">
+            <label for="set-bg-darkness">درجة السواد (التعتيم): <strong id="lbl-bg-darkness">70%</strong></label>
+            <input id="set-bg-darkness" type="range" min="0" max="95" step="1" value="70" />
+          </div>
         </div>
 
         <!-- Flip Direction -->

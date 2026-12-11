@@ -16,13 +16,15 @@
     moColor: "#f5c542",
     darkMode: true,
     bgImage: true,
-    bgOpacity: 35,
+    bgBlur: 8,
+    bgDarkness: 70,
     flipDir: "rtl"
   };
 
   const SETTINGS_KEY = "ebsalmodia_settings_v1";
   const PROGRESS_PREFIX = "ebsalmodia_progress_";
   const EDITS_PREFIX = "ebsalmodia_edits_";
+  const CUSTOM_BG_KEY = "ebsalmodia_custom_bg_v1";
 
   let settings = loadSettings();
   let currentBook = null;
@@ -65,9 +67,13 @@
   const setMoColor = document.getElementById("set-mo-color");
   const setDarkMode = document.getElementById("set-dark-mode");
   const setBgImage = document.getElementById("set-bg-image");
-  const setBgOpacity = document.getElementById("set-bg-opacity");
-  const lblBgOpacity = document.getElementById("lbl-bg-opacity");
-  const bgOpacityRow = document.getElementById("bg-opacity-row");
+  const bgControlsBox = document.getElementById("bg-controls-box");
+  const setBgFile = document.getElementById("set-bg-file");
+  const btnClearBg = document.getElementById("btn-clear-bg");
+  const setBgBlur = document.getElementById("set-bg-blur");
+  const lblBgBlur = document.getElementById("lbl-bg-blur");
+  const setBgDarkness = document.getElementById("set-bg-darkness");
+  const lblBgDarkness = document.getElementById("lbl-bg-darkness");
   const setFlipDir = document.getElementById("set-flip-dir");
 
   function loadSettings() {
@@ -100,19 +106,33 @@
       document.body.classList.add("light-mode");
     }
 
-    if (settings.bgImage !== false) {
+    let customBg = null;
+    try { customBg = localStorage.getItem(CUSTOM_BG_KEY); } catch (e) {}
+    const activeBg = settings.bgImage !== false;
+    if (activeBg && (customBg !== "none")) {
       document.body.classList.add("bg-image-enabled");
+      if (customBg && customBg.startsWith("data:")) {
+        root.style.setProperty("--bg-img-url", `url("${customBg}")`);
+      } else {
+        root.style.setProperty("--bg-img-url", 'url("assets/bg-virgin-mary.jpg")');
+      }
     } else {
       document.body.classList.remove("bg-image-enabled");
     }
-    const op = typeof settings.bgOpacity === "number" ? settings.bgOpacity : 35;
-    root.style.setProperty("--bg-img-brightness", (op / 100).toFixed(2));
-    if (setBgImage) setBgImage.checked = settings.bgImage !== false;
-    if (setBgOpacity) setBgOpacity.value = op;
-    if (lblBgOpacity) lblBgOpacity.textContent = op + "%";
-    if (bgOpacityRow) {
-      if (settings.darkMode && settings.bgImage !== false) bgOpacityRow.classList.remove("hidden");
-      else bgOpacityRow.classList.add("hidden");
+
+    const blurVal = typeof settings.bgBlur === "number" ? settings.bgBlur : 8;
+    const darkVal = typeof settings.bgDarkness === "number" ? settings.bgDarkness : 70;
+    root.style.setProperty("--bg-img-blur", blurVal + "px");
+    root.style.setProperty("--bg-img-darkness", (darkVal / 100).toFixed(2));
+
+    if (setBgImage) setBgImage.checked = activeBg;
+    if (setBgBlur) setBgBlur.value = blurVal;
+    if (lblBgBlur) lblBgBlur.textContent = blurVal + "px";
+    if (setBgDarkness) setBgDarkness.value = darkVal;
+    if (lblBgDarkness) lblBgDarkness.textContent = darkVal + "%";
+    if (bgControlsBox) {
+      if (settings.darkMode && activeBg) bgControlsBox.classList.remove("hidden");
+      else bgControlsBox.classList.add("hidden");
     }
 
     setFontSize.value = settings.fontSize;
@@ -531,13 +551,71 @@
   if (setBgImage) {
     setBgImage.addEventListener("change", () => {
       settings.bgImage = setBgImage.checked;
+      if (settings.bgImage) {
+        try {
+          if (localStorage.getItem(CUSTOM_BG_KEY) === "none") {
+            localStorage.removeItem(CUSTOM_BG_KEY);
+          }
+        } catch (e) {}
+      }
       saveSettings();
       applySettings();
     });
   }
-  if (setBgOpacity) {
-    setBgOpacity.addEventListener("input", () => {
-      settings.bgOpacity = parseInt(setBgOpacity.value, 10);
+  if (setBgBlur) {
+    setBgBlur.addEventListener("input", () => {
+      settings.bgBlur = parseInt(setBgBlur.value, 10);
+      saveSettings();
+      applySettings();
+    });
+  }
+  if (setBgDarkness) {
+    setBgDarkness.addEventListener("input", () => {
+      settings.bgDarkness = parseInt(setBgDarkness.value, 10);
+      saveSettings();
+      applySettings();
+    });
+  }
+  if (setBgFile) {
+    setBgFile.addEventListener("change", (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        const img = new Image();
+        img.onload = () => {
+          const maxDim = 1400;
+          let w = img.width;
+          let h = img.height;
+          if (w > maxDim || h > maxDim) {
+            if (w >= h) { h = Math.round(h * maxDim / w); w = maxDim; }
+            else { w = Math.round(w * maxDim / h); h = maxDim; }
+          }
+          const canvas = document.createElement("canvas");
+          canvas.width = w;
+          canvas.height = h;
+          const ctx = canvas.getContext("2d");
+          ctx.drawImage(img, 0, 0, w, h);
+          const dataUrl = canvas.toDataURL("image/jpeg", 0.84);
+          try {
+            localStorage.setItem(CUSTOM_BG_KEY, dataUrl);
+            settings.bgImage = true;
+            saveSettings();
+            applySettings();
+          } catch (err) {
+            alert("حجم الصورة كبير جداً، اختر صورة أصغر.");
+          }
+        };
+        img.src = ev.target.result;
+      };
+      reader.readAsDataURL(file);
+      setBgFile.value = "";
+    });
+  }
+  if (btnClearBg) {
+    btnClearBg.addEventListener("click", () => {
+      try { localStorage.setItem(CUSTOM_BG_KEY, "none"); } catch (e) {}
+      settings.bgImage = false;
       saveSettings();
       applySettings();
     });

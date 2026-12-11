@@ -12,7 +12,9 @@
   --divider-color: rgba(245, 197, 66, 0.45);
   --reader-font: "Noto Naskh Arabic", "Amiri", "Traditional Arabic", "Segoe UI", serif;
   --reader-size: 26px;
-  --bg-img-brightness: 0.35;
+  --bg-img-url: url("assets/bg-virgin-mary.jpg");
+  --bg-img-blur: 8px;
+  --bg-img-darkness: 0.70;
 }
 
 body.light-mode {
@@ -997,7 +999,7 @@ body.immersive-mode.controls-visible .reader-bottombar {
   filter: brightness(1.12);
 }
 
-/* Blurred Virgin Mary Background in Dark Mode */
+/* Custom / Blurred Background in Dark Mode */
 body.dark-mode.bg-image-enabled .reader-stage {
   background: #000000;
 }
@@ -1006,17 +1008,50 @@ body.dark-mode.bg-image-enabled .reader-stage::before {
   content: "";
   position: absolute;
   inset: 0;
-  background-image: url("assets/bg-virgin-mary.jpg");
+  background-image: var(--bg-img-url);
   background-size: cover;
-  background-position: center 28%;
+  background-position: center center;
   background-repeat: no-repeat;
-  filter: blur(9px) brightness(var(--bg-img-brightness));
-  transform: scale(1.06);
+  filter: blur(var(--bg-img-blur));
+  transform: scale(1.08);
   z-index: 0;
+  pointer-events: none;
+}
+
+body.dark-mode.bg-image-enabled .reader-stage::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: rgba(0, 0, 0, var(--bg-img-darkness));
+  z-index: 1;
   pointer-events: none;
 }
 
 body.dark-mode.bg-image-enabled .page-container {
   position: relative;
   z-index: 2;
+}
+
+.bg-controls-box {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 12px;
+  border-radius: 12px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+}
+
+.bg-file-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.file-pick-btn {
+  text-align: center;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #fff !important;
 }
